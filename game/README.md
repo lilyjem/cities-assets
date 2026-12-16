@@ -9,7 +9,7 @@
 - Windows `%LOCALAPPDATA%\Colossal Order\Cities_Skylines\Addons\Mods`
 - macOS `~/Library/Application Support/Colossal Order/Cities_Skylines/Addons/Mods`
 
-本包包含放置插件和内嵌数据，不含独立 .crp。无需安装 Blender 或 GridRoadBuilder。请勿放进 Assets 文件夹。
+本包包含放置插件和内嵌数据。独立 .crp 另见[独立资产说明](../assets/README.md)。无需安装 Blender 或 GridRoadBuilder。请勿放进 Assets 文件夹。
 
 ## 放置
 

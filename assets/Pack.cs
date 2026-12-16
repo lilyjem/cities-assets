@@ -1,0 +1,211 @@
+using System.Globalization;
+using System.Reflection;
+using ColossalFramework.Globalization;
+using ColossalFramework.Packaging;
+using ColossalFramework.UI;
+using UnityEngine;
+using Asset=ColossalFramework.Packaging.Package.Asset;
+using Kind=ColossalFramework.Packaging.Package.AssetType;
+
+internal static partial class Pack
+{
+    const string Title="上海 · 延安东路立交";
+    const string PierName="PM109Pier";
+    const string RoadClass="Small Road";
+    const string Info="右行 · 实尺五层互通。默认高度放在平整空地，东西接口 8 米、南北接口 20 米。道路数据 © OpenStreetMap 贡献者。";
+    static readonly string[] Lines=File.ReadAllLines("game/Yanan.txt");
+    static readonly byte[] Thumbnail=File.ReadAllBytes("assets/thumb.png");
+
+    // 文件中的类型名要可被游戏自带的 Mono 解析。
+    static void Header(PackageWriter w,Type type,string name=null)
+    {
+        w.Write(false);
+        w.Write(type.Assembly==typeof(string).Assembly
+            ? type.FullName+", mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+            : type.AssemblyQualifiedName);
+        if (name!=null) w.Write(name);
+    }
+
+    static void Fields<T>(PackageWriter w,params (string name,object value)[] fields)
+    {
+        w.Write(fields.Length);
+        foreach (var (name,value) in fields)
+        {
+            var field=typeof(T).GetField(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)
+                ?? throw new MissingFieldException(typeof(T).Name,name);
+            Header(w,field.FieldType,name);
+            if (value is Action<PackageWriter> custom) custom(w);
+            else if (value is Asset asset) w.Write(asset);
+            else if (value is string text) w.Write(text);
+            else w.WriteUnityType(value);
+        }
+    }
+
+    static Asset Add<T>(Package package,string key,Kind kind,Action<PackageWriter> write)
+    {
+        using var body=new MemoryStream();
+        using var writer=new PackageWriter(body);
+        Header(writer,typeof(T),key);
+        write(writer);
+        writer.Flush();
+        return package.AddAsset(key,body.ToArray(),kind);
+    }
+
+    static void ObjectStart(PackageWriter w,int extra)
+    {
+        w.Write("Untagged"); w.Write(0); w.Write(false); w.Write(extra+1);
+        Header(w,typeof(Transform));
+        w.Write(new Vector3(0,0,0));
+        w.Write(new Quaternion(0,0,0,1));
+        w.Write(new Vector3(1,1,1));
+    }
+
+    static Asset Texture(Package p,string name,byte[] png,bool linear=false) =>
+        Add<Texture2D>(p,name,Kind.Texture,w=>{
+            w.Write(linear); w.Write(1); w.Write(png.Length); w.Write(png);
+        });
+
+    static void Atlas(PackageWriter w)
+    {
+        w.Write("PM109Atlas");
+        w.Write(Thumbnail.Length); w.Write(Thumbnail);
+        w.Write("UI/Default UI Shader"); w.Write(0);
+        string[] states={"","Focused","Hovered","Pressed","Disabled"};
+        w.Write(states.Length);
+        foreach (string suffix in states)
+        {
+            w.Write(0f); w.Write(0f); w.Write(1f); w.Write(1f);
+            w.Write("PM109Thumb"+suffix);
+        }
+    }
+
+    static void Paths(PackageWriter w)
+    {
+        w.Write(Lines.Length);
+        foreach (string row in Lines)
+        {
+            var f=row.Split(' ');
+            float F(int col)=>float.Parse(f[col],CultureInfo.InvariantCulture);
+            var a=new Vector3(F(2),F(3),-F(4));
+            var b=new Vector3(F(5),F(6),-F(7));
+            var u=new Vector3(F(8),0,-F(9));
+            var v=new Vector3(-F(10),0,F(11));
+            string road=f[1] switch { "H"=>"Highway Elevated","R"=>"HighwayRampElevated","G"=>"Oneway Road",_=>throw new InvalidDataException(row) };
+            w.Write(road);
+            w.Write(new[]{a,b});
+            w.Write(new[]{Target(a,b,u,v)});
+            w.Write(false); w.Write(.1f);
+            w.Write(new bool[2]); w.Write(new int[2]); w.Write(new bool[2]);
+            w.Write(false); w.Write(false);
+        }
+    }
+
+    // 交叉口的每个曲段只保存一个切线目标。近直线与反曲段应避免向远方延长。
+    static Vector3 Target(Vector3 a,Vector3 b,Vector3 u,Vector3 v)
+    {
+        var d=b-a;
+        var mid=(a+b)*.5f;
+        float cross(Vector3 p,Vector3 q)=>p.x*q.z-p.z*q.x;
+        float determinant=cross(u,v);
+        float length=MathF.Sqrt(d.x*d.x+d.z*d.z);
+        if (MathF.Abs(determinant)<1e-5f ||
+            (Vector3.Dot(u,v)<-.999f && Vector3.Dot(u,d)>.999f*length)) return mid;
+        float s=cross(d,v)/determinant,t=cross(d,u)/determinant;
+        if (s<.35f*length || t<.35f*length || s>.65f*length || t>.65f*length)
+            return mid+(u+v)*(length*.125f);
+        return mid+(u*s+v*t)*.5f;
+    }
+
+    static void Metadata(Package p,string key,Asset obj,Asset picture,bool prop,string title,int triangles=0,int lod=0)
+    {
+        Add<CustomAssetMetaData>(p,key,UserAssetType.CustomAssetMetaData,w=>
+            Fields<CustomAssetMetaData>(w,("name",title),("assetRef",obj),("imageRef",picture),
+                ("steamPreviewRef",picture),("timeStamp",new DateTime(2026,12,16,0,0,0,DateTimeKind.Utc)),
+                ("type",prop?CustomAssetMetaData.Type.Prop:CustomAssetMetaData.Type.Building),
+                ("steamTags",new[]{prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)(r=>r.Write(0))),
+                ("guid",new Guid(Convert.FromHexString(obj.checksum)).ToString()),
+                ("width",0),("length",0),("level",ItemClass.Level.Level1),
+                ("service",ItemClass.Service.Road),("subService",ItemClass.SubService.None),
+                ("vehicleType",prop?VehicleInfo.VehicleType.None:VehicleInfo.VehicleType.Car),
+                ("triangles",triangles),("lodTriangles",lod)));
+        var locale=new Locale();
+        foreach (string id in new[]{prop?"PROP_TITLE":"BUILDING_TITLE",prop?"PROP_DESC":"BUILDING_DESC",prop?"PROP_SHORT_DESC":"BUILDING_SHORT_DESC"})
+            locale.AddLocalizedString(new Locale.Key{m_Identifier=id,m_Key=obj.name},id.EndsWith("TITLE")?title:Info);
+        p.AddAsset(key+"_Locale",locale);
+    }
+
+    static void Write(Package p,bool pier)
+    {
+        string key=p.packageName;
+        Asset photo=Texture(p,key+"_Snapshot",File.ReadAllBytes("assets/snapshot.png"));
+        if (pier) AddPier(p,photo);
+        Asset gen=Add<BuildingInfoGen>(p,key+"_Gen",Kind.Object,w=>
+            Fields<BuildingInfoGen>(w,("m_size",new Vector3()),("m_min",new Vector3()),("m_max",new Vector3()),
+                ("m_baseArea",Array.Empty<Vector2>()),("m_baseNormals",Array.Empty<Vector2>()),
+                ("m_walkLevel",Array.Empty<float>()),("m_heights",Array.Empty<float>())));
+        var obj=Add<GameObject>(p,key+"_Data",Kind.Object,w=>{
+            ObjectStart(w,2);
+            Header(w,typeof(BuildingInfo));
+            Action<PackageWriter> props=writer=>{
+                writer.Write(pier?1:0);
+                if (!pier) return;
+                writer.Write(key+"."+PierName+"_Data");
+                writer.Write(""); writer.Write(new Vector3()); writer.Write(0f); writer.Write(100); writer.Write(false);
+            };
+            Fields<BuildingInfo>(w,("m_class",RoadClass),("m_generatedInfo",gen),
+                ("m_placementStyle",ItemClass.Placement.Manual),("m_placementMode",BuildingInfo.PlacementMode.OnGround),
+                ("m_zoningMode",BuildingInfo.ZoningMode.NotZoning),("m_cellWidth",0),("m_cellLength",0),
+                ("m_flattenTerrain",false),("m_AssetEditorTemplate",false),("m_useColorVariations",false),
+                ("m_UICategory","RoadsIntersection"),("m_UIEditorCategory","RoadsIntersection"),
+                ("m_Atlas",(Action<PackageWriter>)Atlas),("m_Thumbnail","PM109Thumb"),
+                ("m_paths",(Action<PackageWriter>)Paths),("m_props",props));
+            Header(w,typeof(IntersectionAI)); w.Write(0);
+        });
+        Metadata(p,key,obj,photo,false,Title+(pier?" · 龙柱":" · 纯路网"));
+    }
+
+    static void Build(string key,bool pier)
+    {
+        // 临时包避免初始化 Unity 主线程的 PackageManager 事件。
+        string path=Path.GetFullPath("dist/"+key+".crp");
+        string temp=Path.GetTempFileName();
+        try
+        {
+            using (var seed=new BinaryWriter(File.Create(temp)))
+            {
+                seed.Write("CRAP".ToCharArray()); seed.Write((ushort)13);
+                seed.Write(key); seed.Write(""); seed.Write(0u); seed.Write(key);
+                seed.Write(0); seed.Write(seed.BaseStream.Position+8);
+            }
+            var p=new Package(null,temp,true);
+            Write(p,pier);
+            var save=typeof(Package).GetMethod("Save",BindingFlags.NonPublic|BindingFlags.Instance,null,
+                new[]{typeof(string),typeof(Stream),typeof(bool)},null);
+            using (var output=File.Create(path))
+                save.Invoke(p,new object[]{null,output,false});
+            var check=new Package(null,path,true);
+            if (check.version!=13 || check.packageMainAsset!=key) throw new InvalidDataException(key);
+            var metadata=check.FilterAssets(UserAssetType.CustomAssetMetaData).ToArray();
+            if (metadata.Length!=(pier?2:1)) throw new InvalidDataException("元数据条数异常");
+            foreach (Asset asset in metadata)
+            {
+                var meta=asset.Instantiate<CustomAssetMetaData>();
+                var locale=check.Find(asset.name+"_Locale").Instantiate<Locale>();
+                if (meta.assetRef.name!=asset.name+"_Data" || meta.imageRef==null || meta.mods.Length!=0 ||
+                    locale==null || meta.steamTags.Length!=1) throw new InvalidDataException(asset.name);
+                string id=meta.type==CustomAssetMetaData.Type.Building?"BUILDING_TITLE":"PROP_TITLE";
+                if (locale.GetUnchecked(new Locale.Key{m_Identifier=id,m_Key=meta.assetRef.name})!=meta.name)
+                    throw new InvalidDataException("本地化标题与元数据不一致");
+                ReadBack.Verify(check,meta,pier);
+                Console.WriteLine($"{key}.crp 已读回 {meta.name}  {meta.assetRef.name}  {meta.assetRef.checksum}");
+            }
+        }
+        finally { File.Delete(temp); }
+    }
+    internal static void Run()
+    {
+        Directory.CreateDirectory("dist");
+        Build("PM109Roads",false);
+        Build("PM109",true);
+    }
+}

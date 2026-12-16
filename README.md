@@ -4,13 +4,15 @@
 
 ![立交桥模型](preview/hub.png)
 
-**当前为可编辑场景和游戏放置测试版。** 预览来自 Blender，尚未在一代客户端验收。游戏内以原版道路承载交通，用模组加载中心龙柱。还没有独立的 .crp。完成[实机验收 #22](https://github.com/lilyjem/cities-assets/issues/22)后再推进[通用资产工具和游戏模组](https://github.com/lilyjem/cities-assets/issues/1)。
+**[下载龙柱版 PM109.crp](dist/PM109.crp)** · [纯路网对照版](dist/PM109Roads.crp) · [安装和验证说明](assets/README.md)
+
+两个版本均为独立交叉口测试资产，任选一个放入 Addons/Assets，无需原放置插件。已通过离线读包检查。预览来自 Blender，尚未在一代客户端验收。完成[实机验收 #22](https://github.com/lilyjem/cities-assets/issues/22)后再推进[通用资产工具和游戏模组](https://github.com/lilyjem/cities-assets/issues/1)。
 
 | 内容 | 入口 |
 | --- | --- |
 | 可编辑场景 | [Yanan.blend](model/Yanan.blend) · [场景分层与重建](model/README.md) |
 | 外观 | [侧视](preview/layers.png) · [全线俯视](preview/plan.png) · [盘龙柱](preview/pier.png) |
-| 放置测试版 | [安装、快捷键及限制](game/README.md) · [实机验收表](docs/checklist.md) |
+| 旧版放置插件 | [安装、快捷键及限制](game/README.md) · [实机验收表](docs/checklist.md) |
 | 路网 | [坐标、来源、授权与标高依据](data/README.md) |
 
 ## 本地验证
@@ -22,7 +24,7 @@ python3 layout.py
 python3 -m unittest discover -s tests -v
 ```
 
-## 构建一代放置包
+## 构建旧版放置插件
 
 使用 .NET SDK 11、Python 3 和 Bash。将本地游戏的 Assembly-CSharp.dll、ColossalManaged.dll、ICities.dll、UnityEngine.dll 放在仓库根目录的 libs/ 下，或通过环境变量指向程序集目录。
 

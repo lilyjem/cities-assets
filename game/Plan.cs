@@ -103,7 +103,7 @@ namespace Yanan109
             var sim=Singleton<SimulationManager>.instance;
             if (sim.m_metaData.m_invertTraffic==SimulationMetaData.MetaBool.True)
                 throw new InvalidOperationException("当前仅支持右侧通行地图");
-            Prefabs["G"]=Road(false,"One-Way Road","Basic Road One-Way");
+            Prefabs["G"]=Road(false,"Oneway Road","One-Way Road","Basic Road One-Way");
             Prefabs["H"]=Road(true,"Highway");
             Prefabs["R"]=Road(true,"HighwayRamp","Highway Ramp");
             CheckStrip(Center,Center+Vector3.right,8);
