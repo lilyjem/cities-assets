@@ -1,9 +1,35 @@
 # 上海 · 延安东路立交
 
-《城市：天际线 1》实尺复刻项目。当前只制作这一座立交，后续工作见[路线图](https://github.com/lilyjem/cities-assets/issues/1)。
+《城市：天际线 1》右行城市实尺复刻。保留弯曲的南北轴、四条高架直行线和八条转向匝道。中心线包围框约 1,314 × 891 米，中心桥面分五个标高。平面按公开地图数据构建，标高和龙纹为参考公开资料所做的推定设计。
 
-[坐标、测绘来源和标高依据](data/README.md) · [首作实机验收](https://github.com/lilyjem/cities-assets/issues/22)
+![立交桥模型](preview/hub.png)
 
-运行 `python3 layout.py` 查看尺度与交叉处层差，运行 `python3 -m unittest discover -s tests` 验证路网。
+**当前为可编辑场景和游戏放置测试版。** 预览来自 Blender，尚未在一代客户端验收。游戏内以原版道路承载交通，用模组加载中心龙柱。还没有独立的 .crp。完成[实机验收 #22](https://github.com/lilyjem/cities-assets/issues/22)后再推进[通用资产工具和游戏模组](https://github.com/lilyjem/cities-assets/issues/1)。
 
-路网数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 1.0 提供。
+| 内容 | 入口 |
+| --- | --- |
+| 可编辑场景 | [Yanan.blend](model/Yanan.blend) · [场景分层与重建](model/README.md) |
+| 外观 | [侧视](preview/layers.png) · [全线俯视](preview/plan.png) · [盘龙柱](preview/pier.png) |
+| 放置测试版 | [安装、快捷键及限制](game/README.md) · [实机验收表](docs/checklist.md) |
+| 路网 | [坐标、来源、授权与标高依据](data/README.md) |
+
+## 本地验证
+
+使用 Python 3.10 或更高版本，无需第三方 Python 库。直接运行下列命令检查数据、三维净宽、游戏路网和内嵌模型。未构建安装包时跳过压缩包检查。
+
+```sh
+python3 layout.py
+python3 -m unittest discover -s tests -v
+```
+
+## 构建一代放置包
+
+使用 .NET SDK 11、Python 3 和 Bash。将本地游戏的 Assembly-CSharp.dll、ColossalManaged.dll、ICities.dll、UnityEngine.dll 放在仓库根目录的 libs/ 下，或通过环境变量指向程序集目录。
+
+```sh
+ManagedDllDir="/path/to/Cities_Data/Managed" ./build.sh
+```
+
+脚本从已保存的地图数据生成 game/Yanan.txt，编译 .NET Framework 3.5 插件，用本地程序集读取内嵌路网并测试压缩包。产物为 dist/Yanan109.zip。游戏 DLL 不会打包或上传。调试期间只在测试城或副本中放置。
+
+道路数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 1.0 提供。

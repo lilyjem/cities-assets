@@ -54,7 +54,7 @@ def crossings(routes):
                 if abs(det)<1e-8: continue
                 t=cross(a-x,b-y,A-a,B-b)/det
                 s=cross(a-x,b-y,X-x,Y-y)/det
-                if 0<t<1 and 0<s<1:
+                if 1e-8<t<1-1e-8 and 1e-8<s<1-1e-8:
                     hits.append((u,v,abs(z+(Z-z)*t-h-(H-h)*s)))
     return hits
 

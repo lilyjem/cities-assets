@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net35</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <DebugType>none</DebugType>
+    <ManagedDllDir Condition="'$(ManagedDllDir)' == ''">$(MSBuildThisFileDirectory)../libs</ManagedDllDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net35" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="Assembly-CSharp;ColossalManaged;ICities;UnityEngine">
+      <HintPath>$(ManagedDllDir)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <EmbeddedResource Include="Yanan.txt" LogicalName="Yanan.txt" />
+    <EmbeddedResource Include="../model/Pier.bin" LogicalName="Pier.bin" />
+  </ItemGroup>
+  <Target Name="CheckGame" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(ManagedDllDir)/Assembly-CSharp.dll')" Text="请设置游戏 ManagedDllDir 或把一代的 4 个程序集放在 libs/。" />
+  </Target>
+</Project>
