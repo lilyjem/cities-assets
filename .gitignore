@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+*.blend[0-9]*
+*.dll
+*.crp
+*.zip
+bin/
+obj/
+dist/
+libs/
+*.osm
