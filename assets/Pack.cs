@@ -20,8 +20,9 @@ internal static partial class Pack
     static void Header(PackageWriter w,Type type,string name=null)
     {
         w.Write(false);
+        const string legacy="mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089";
         w.Write(type.Assembly==typeof(string).Assembly
-            ? type.FullName+", mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+            ? type.FullName.Replace(typeof(string).Assembly.FullName,legacy)+", "+legacy
             : type.AssemblyQualifiedName);
         if (name!=null) w.Write(name);
     }
@@ -79,7 +80,7 @@ internal static partial class Pack
         }
     }
 
-    static void Paths(PackageWriter w)
+    static void Paths(PackageWriter w,NcrPlan plan)
     {
         w.Write(Lines.Length);
         foreach (string row in Lines)
@@ -91,9 +92,11 @@ internal static partial class Pack
             var u=new Vector3(F(8),0,-F(9));
             var v=new Vector3(-F(10),0,F(11));
             string road=f[1] switch { "H"=>"Highway Elevated","R"=>"HighwayRampElevated","G"=>"Oneway Road",_=>throw new InvalidDataException(row) };
+            var target=Target(a,b,u,v);
+            plan?.AddPath(f[0],f[1],a,b,target);
             w.Write(road);
             w.Write(new[]{a,b});
-            w.Write(new[]{Target(a,b,u,v)});
+            w.Write(new[]{target});
             w.Write(false); w.Write(.1f);
             w.Write(new bool[2]); w.Write(new int[2]); w.Write(new bool[2]);
             w.Write(false); w.Write(false);
@@ -116,27 +119,38 @@ internal static partial class Pack
         return mid+(u*s+v*t)*.5f;
     }
 
-    static void Metadata(Package p,string key,Asset obj,Asset picture,bool prop,string title,int triangles=0,int lod=0)
+    static void Metadata(Package p,string key,Asset obj,Asset picture,bool prop,string title,int triangles=0,int lod=0,Asset userData=null)
     {
-        Add<CustomAssetMetaData>(p,key,UserAssetType.CustomAssetMetaData,w=>
-            Fields<CustomAssetMetaData>(w,("name",title),("assetRef",obj),("imageRef",picture),
+        void Mods(PackageWriter writer)
+        {
+            if (userData==null) { writer.Write(0); return; }
+            writer.Write(NcrPlan.Mods.Length);
+            foreach (var mod in NcrPlan.Mods)
+                if (!PackageHelper.CustomSerialize(p,mod,writer)) throw new InvalidDataException(mod.modName);
+        }
+        List<(string,object)> fields=[
+                ("name",title),("assetRef",obj),("imageRef",picture),
                 ("steamPreviewRef",picture),("timeStamp",new DateTime(2026,12,16,0,0,0,DateTimeKind.Utc)),
                 ("type",prop?CustomAssetMetaData.Type.Prop:CustomAssetMetaData.Type.Building),
-                ("steamTags",new[]{prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)(r=>r.Write(0))),
+                ("steamTags",new[]{prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)Mods),
                 ("guid",new Guid(Convert.FromHexString(obj.checksum)).ToString()),
                 ("width",0),("length",0),("level",ItemClass.Level.Level1),
                 ("service",ItemClass.Service.Road),("subService",ItemClass.SubService.None),
                 ("vehicleType",prop?VehicleInfo.VehicleType.None:VehicleInfo.VehicleType.Car),
-                ("triangles",triangles),("lodTriangles",lod)));
+                ("triangles",triangles),("lodTriangles",lod)];
+        if (userData!=null) fields.Add(("userDataRef",userData));
+        Add<CustomAssetMetaData>(p,key,UserAssetType.CustomAssetMetaData,w=>Fields<CustomAssetMetaData>(w,fields.ToArray()));
+        string description=userData==null?Info:"请先启用 Harmony 和 Node Controller Renewal。"+Info;
         var locale=new Locale();
         foreach (string id in new[]{prop?"PROP_TITLE":"BUILDING_TITLE",prop?"PROP_DESC":"BUILDING_DESC",prop?"PROP_SHORT_DESC":"BUILDING_SHORT_DESC"})
-            locale.AddLocalizedString(new Locale.Key{m_Identifier=id,m_Key=obj.name},id.EndsWith("TITLE")?title:Info);
+            locale.AddLocalizedString(new Locale.Key{m_Identifier=id,m_Key=obj.name},id.EndsWith("TITLE")?title:description);
         p.AddAsset(key+"_Locale",locale);
     }
 
     static void Write(Package p,bool pier)
     {
         string key=p.packageName;
+        var plan=key==NcrPlan.Key?new NcrPlan():null;
         Asset photo=Texture(p,key+"_Snapshot",File.ReadAllBytes("assets/snapshot.png"));
         if (pier) AddPier(p,photo);
         Asset gen=Add<BuildingInfoGen>(p,key+"_Gen",Kind.Object,w=>
@@ -158,10 +172,11 @@ internal static partial class Pack
                 ("m_flattenTerrain",false),("m_AssetEditorTemplate",false),("m_useColorVariations",false),
                 ("m_UICategory","RoadsIntersection"),("m_UIEditorCategory","RoadsIntersection"),
                 ("m_Atlas",(Action<PackageWriter>)Atlas),("m_Thumbnail","PM109Thumb"),
-                ("m_paths",(Action<PackageWriter>)Paths),("m_props",props));
+                ("m_paths",(Action<PackageWriter>)(r=>Paths(r,plan))),("m_props",props));
             Header(w,typeof(IntersectionAI)); w.Write(0);
         });
-        Metadata(p,key,obj,photo,false,Title+(pier?" · 龙柱":" · 纯路网"));
+        Metadata(p,key,obj,photo,false,Title+(plan!=null?" · NCR 精细版":pier?" · 龙柱":" · 纯路网"),
+            userData:plan?.Save(p));
     }
 
     static void Build(string key,bool pier)
@@ -189,9 +204,17 @@ internal static partial class Pack
             if (metadata.Length!=(pier?2:1)) throw new InvalidDataException("元数据条数异常");
             foreach (Asset asset in metadata)
             {
-                var meta=asset.Instantiate<CustomAssetMetaData>();
+                CustomAssetMetaData meta;
+                PackageDeserializer.SetCustomDeserializer(PackageHelper.CustomDeserialize);
+                try
+                {
+                    meta=asset.Instantiate<CustomAssetMetaData>();
+                    if (asset.name==NcrPlan.Key) NcrPlan.Verify(meta);
+                    else if (meta.mods.Length!=0 || meta.userDataRef!=null) throw new InvalidDataException(asset.name);
+                }
+                finally { PackageDeserializer.SetCustomDeserializer(null); }
                 var locale=check.Find(asset.name+"_Locale").Instantiate<Locale>();
-                if (meta.assetRef.name!=asset.name+"_Data" || meta.imageRef==null || meta.mods.Length!=0 ||
+                if (meta.assetRef.name!=asset.name+"_Data" || meta.imageRef==null ||
                     locale==null || meta.steamTags.Length!=1) throw new InvalidDataException(asset.name);
                 string id=meta.type==CustomAssetMetaData.Type.Building?"BUILDING_TITLE":"PROP_TITLE";
                 if (locale.GetUnchecked(new Locale.Key{m_Identifier=id,m_Key=meta.assetRef.name})!=meta.name)
@@ -207,5 +230,6 @@ internal static partial class Pack
         Directory.CreateDirectory("dist");
         Build("PM109Roads",false);
         Build("PM109",true);
+        Build(NcrPlan.Key,true);
     }
 }

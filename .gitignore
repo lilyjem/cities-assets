@@ -9,5 +9,6 @@ obj/
 dist/*
 !dist/PM109.crp
 !dist/PM109Roads.crp
+!dist/PM109NCR.crp
 libs/
 *.osm

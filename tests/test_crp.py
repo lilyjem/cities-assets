@@ -1,4 +1,5 @@
 """从最终文件独立读取，不调用写包代码。"""
+import gzip,xml.etree.ElementTree as ET
 import hashlib,io,math,struct,unittest,os,collections,itertools
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -105,6 +106,66 @@ def quadratic(a,b,c,t):
 class Asset(unittest.TestCase):
     def test_vanilla(self): self.check_asset('PM109Roads',False)
     def test_with_pier(self): self.check_asset('PM109',True)
+
+    def test_ncr(self):
+        self.check_asset('PM109NCR',True)
+        roads=asset_paths('PM109NCR.crp')
+        self.assertEqual(roads,asset_paths('PM109.crp'))
+        for base in ('PM109','PM109Roads'):
+            self.assertNotIn('UserAssetData',package(DIST/(base+'.crp'))[1])
+        stem,entries=package(DIST/'PM109NCR.crp')
+        _,digest,data=entries['UserAssetData']
+        self.assertIn(digest.encode(),entries[stem][2])
+        self.assertNotIn(digest.encode(),entries['PM109Pier'][2])
+        r=Reader(data)
+        self.assertEqual(r.header(),'AssetDataWrapper+UserAssetData')
+        self.assertEqual((r.text(),r.val('i')),('UserAssetData',1))
+        self.assertTrue(r.header().startswith('System.Collections.Generic.Dictionary'))
+        self.assertEqual(r.text(),'m_AssetData')
+        blobs={r.text():r.read(r.val('i')) for _ in range(r.val('i'))}
+        self.assertEqual(r.read(),b'')
+        self.assertEqual(set(blobs),{'NodeController.Map','NodeController.Data'})
+        rows=list(struct.iter_unpack('>HHH',blobs['NodeController.Map']))
+        self.assertEqual([i for i,a,b in rows],list(range(1,len(roads)+1)))
+        coords={}
+        arms=collections.defaultdict(dict)
+        for (i,start,end),(kind,a,b,c) in zip(rows,roads):
+            for n,p,q in [(start,a,b),(end,b,a)]:
+                self.assertEqual(coords.setdefault(n,p),p)
+                arms[n][i]=(n==end,q,c,4 if kind=='HighwayRampElevated' else 8)
+        self.assertEqual((len(coords),len(set(coords.values()))),(314,314))
+        root=ET.fromstring(gzip.decompress(blobs['NodeController.Data']))
+        self.assertEqual((root.tag,root.get('V')),('NodeController','3.5.4'))
+        forks={n for n,v in arms.items() if len(v)==3 and coords[n][1]>0}
+        self.assertEqual(len(forks),16)
+        self.assertCountEqual([int(x.get('Id')) for x in root.findall('N')],forks)
+        for node in root:
+            n=int(node.get('Id'))
+            p=coords[n]
+            self.assertEqual(node.get('T'),'5')
+            self.assertCountEqual([int(s.get('Id')) for s in node.findall('SE')],arms[n].keys())
+            mr=node.find('MR')
+            self.assertEqual(mr.get('A'),'0')
+            for key,incoming in [('F',True),('S',False)]:
+                i=int(mr.get(key))
+                self.assertEqual(arms[n][i][0],incoming)
+                self.assertEqual(arms[n][i][3],max(w for side,q,c,w in arms[n].values() if side==incoming))
+            cuts=[]
+            branch_offsets=[]
+            for se in node.findall('SE'):
+                side,q,c,w=arms[n][int(se.get('Id'))]
+                self.assertEqual((se.get('M'),se.get('KD'),se.get('CL')),('1','0','1'))
+                distance=float(se.get('O'))
+                self.assertGreaterEqual(distance,8)
+                self.assertLessEqual(distance,math.dist(p,q)-9)
+                if sum(v[0]==side for v in arms[n].values())==2:
+                    cuts.append((quadratic(p,q,c,distance/math.dist(p,q)),w))
+                    branch_offsets.append(distance)
+                else:
+                    self.assertEqual(distance,10 if w==8 else 8)
+            self.assertEqual(len(set(branch_offsets)),1)
+            (a,w),(b,v)=cuts
+            self.assertGreaterEqual(math.dist(a,b),w+v+2)
 
     def test_support_clearance(self):
         # 按原版高架节点可能生成桥墩的位置检查，宽度含路肩，另留 4 米墩身半径。

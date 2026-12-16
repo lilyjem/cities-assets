@@ -4,9 +4,9 @@
 
 ![立交桥模型](preview/hub.png)
 
-**[下载龙柱版 PM109.crp](dist/PM109.crp)** · [纯路网对照版](dist/PM109Roads.crp) · [安装和验证说明](assets/README.md)
+**[NCR 精细版 PM109NCR.crp](dist/PM109NCR.crp)** · [龙柱版](dist/PM109.crp) · [纯路网对照版](dist/PM109Roads.crp) · [安装和验证说明](assets/README.md)
 
-两个版本均为独立交叉口测试资产，任选一个放入 Addons/Assets，无需原放置插件。已针对实机照片中的岔口折面和端头相交调整路网，通过离线回读检查。预览来自 Blender，修订版尚待一代客户端复测。完成[实机验收 #22](https://github.com/lilyjem/cities-assets/issues/22)后再推进[通用资产工具和游戏模组](https://github.com/lilyjem/cities-assets/issues/1)。
+三个版本均为独立交叉口测试资产，任选一个放入 Addons/Assets，无需原放置插件。精细版需单独启用 [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2040656402) 和 [Node Controller Renewal](https://steamcommunity.com/sharedfiles/filedetails/?id=2472062376)，内含盘龙柱及 [16 个岔口的端部偏移预设](docs/ncr.svg)。另两版无需上述模组。已针对实机照片中的岔口折面和端头相交调整路网，通过离线回读检查。预览来自 Blender，修订版尚待一代客户端复测。完成[实机验收 #22](https://github.com/lilyjem/cities-assets/issues/22)后再推进[通用资产工具和游戏模组](https://github.com/lilyjem/cities-assets/issues/1)。
 
 | 内容 | 入口 |
 | --- | --- |
