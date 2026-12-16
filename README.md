@@ -6,7 +6,7 @@
 
 **[下载龙柱版 PM109.crp](dist/PM109.crp)** · [纯路网对照版](dist/PM109Roads.crp) · [安装和验证说明](assets/README.md)
 
-两个版本均为独立交叉口测试资产，任选一个放入 Addons/Assets，无需原放置插件。已通过离线读包检查。预览来自 Blender，尚未在一代客户端验收。完成[实机验收 #22](https://github.com/lilyjem/cities-assets/issues/22)后再推进[通用资产工具和游戏模组](https://github.com/lilyjem/cities-assets/issues/1)。
+两个版本均为独立交叉口测试资产，任选一个放入 Addons/Assets，无需原放置插件。已针对实机照片中的岔口折面和端头相交调整路网，通过离线回读检查。预览来自 Blender，修订版尚待一代客户端复测。完成[实机验收 #22](https://github.com/lilyjem/cities-assets/issues/22)后再推进[通用资产工具和游戏模组](https://github.com/lilyjem/cities-assets/issues/1)。
 
 | 内容 | 入口 |
 | --- | --- |

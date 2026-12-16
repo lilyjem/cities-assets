@@ -1,67 +1,54 @@
 """将单座立交的曲线离散成适合一代的有向路段和端点切线。"""
-import math
-import layout, surface
-
-def half_width(k):
-    return 4 if k in layout.TURNS or k.endswith(('split','join')) else 8
-
-def direction(x,z):
-    d=math.hypot(x,z)
-    return x/d,z/d
-
-def projection(p,a,b):
-    dx,dz=b[0]-a[0],b[2]-a[2]
-    t=max(0,min(1,((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz)))
-    return t,p[0]-a[0]-t*dx,p[2]-a[2]-t*dz
+import json,math
+import layout,surface
 
 def adapt(edges):
-    # 以原坐标为共享节点键。只在同层相邻道路和柱心附近施加横向间距约束。
-    widths={}
-    adj={}
+    # 按原路径内的节点序号标注位移。共用节点只调整一次，避免相邻路段脱开。
+    paths={}
+    nodes=set()
     for name,a,b in edges:
-        for p,q in ((a,b),(b,a)):
-            widths[p]=max(widths.get(p,0),half_width(name))
-            adj.setdefault(p,[]).append(q)
-    pos={p:list(p) for p in widths}
-    center=(0,0,0)
-    pos[center]=center
-    checks=[]
-    for k,a,b in edges:
-        for p in pos:
-            if p in (a,b) or math.dist(p,a)>105:continue
-            t,x,z=projection(p,a,b)
-            if math.hypot(x,z)>34:continue
-            if p!=center and abs(p[1]-a[1]-t*(b[1]-a[1]))>5.5:continue
-            checks.append((p,a,b,half_width(k)+widths.get(p,3.8)+.45,direction(x,z)))
-    for i in range(45):
-        if i<30:
-            # 平滑相邻控制点的位移，保留原路曲率。
-            for p,neighbors in adj.items():
-                for j in [0,2]:
-                    delta=sum(pos[q][j]-q[j] for q in neighbors)/len(neighbors)
-                    pos[p][j]=.6*pos[p][j]+.4*p[j]+.34*delta
-        for p,a,b,target,(nx,nz) in checks:
-            t,x,z=projection(pos[p],pos[a],pos[b])
-            # 保留原来的左右关系，防止迭代中匝道穿过相邻主线。
-            d=x*nx+z*nz
-            if d>=target:continue
-            force=(target-d)/((p!=center)+(1-t)**2+t*t)
-            for q,w in ((p,1),(a,t-1),(b,-t)):
-                if q!=center:
-                    pos[q][0]+=force*w*nx
-                    pos[q][2]+=force*w*nz
-    def shifted(p):return tuple(round(c,3) for c in pos[p])
-    def heading(p,q):
-        if len(adj[p])==2:
-            q0,q1=adj[p]
-            other=q1 if q0==q else q0
-            return direction(pos[q][0]-pos[other][0],pos[q][2]-pos[other][2])
-        return direction(pos[q][0]-pos[p][0],pos[q][2]-pos[p][2])
+        paths.setdefault(name,[a]).append(b)
+        nodes.update((a,b))
+    pos={}
+    offsets=json.loads((layout.ROOT/'data/placement.json').read_text())
+    for name,rows in offsets.items():
+        for i,dx,dh,dz in rows:
+            p=paths[name][i]
+            if p in pos:
+                raise ValueError(f'{name}[{i}] 重复调整共享节点')
+            pos[p]=tuple(round(v+d,3) for v,d in zip(p,(dx,dh,dz)))
+    if pos.keys()!=nodes:
+        raise ValueError('原始线位已变化，请重新校对放置节点')
+
+    # 独立资产每段只有一个控制点。令首尾切线相对弦方向反向等角，
+    # 两段的偏角和接近节点转角时，接缝两侧切线也就接近连续。
+    def angle(a,b):
+        return math.atan2(pos[b][2]-pos[a][2],pos[b][0]-pos[a][0])
     result=[]
-    for k,a,b in edges:
-        u=heading(a,b)
-        v=heading(b,a)
-        result.append((k,shifted(a),shifted(b),u,(-v[0],-v[1])))
+    for name,path in paths.items():
+        directions=[angle(a,b) for a,b in zip(path,path[1:])]
+        turns=[math.remainder(b-a,math.tau) for a,b in zip(directions,directions[1:])]
+        # 限制曲线相对直弦的最大横移，给相邻护栏和下层桥墩保留空间。
+        sag=2 if name in layout.TURNS else .75
+        limits=[math.atan(4*sag/math.dist(pos[a],pos[b])) for a,b in zip(path,path[1:])]
+        if name in layout.TURNS:
+            limits[0]=limits[-1]=math.radians(.8)
+        if name.endswith('in') and not name.endswith('join'):
+            limits[0]=0
+        if name.endswith('out'):
+            limits[-1]=0
+        bends=[0.]*len(directions)
+        # 迭代最小化相邻偏角和的误差，另加 0.25 倍偏角平方抑制反复弯折。
+        for _ in range(20):
+            for i in range(len(bends)):
+                left=turns[i-1]-bends[i-1] if i else 0.
+                right=turns[i]-bends[i+1] if i<len(turns) else 0.
+                limit=limits[i]
+                bends[i]=max(-limit,min(limit,(left+right)/2.25))
+        for a,b,theta,bend in zip(path,path[1:],directions,bends):
+            u=math.cos(theta-bend),math.sin(theta-bend)
+            v=math.cos(theta+bend),math.sin(theta+bend)
+            result.append((name,pos[a],pos[b],u,v))
     return result
 
 def raw_network():

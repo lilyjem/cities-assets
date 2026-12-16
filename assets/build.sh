@@ -9,5 +9,6 @@ for lib in Assembly-CSharp ColossalManaged ICities UnityEngine; do
     fi
 done
 managed="$(cd "$managed" && pwd)"
+python3 export_game.py
 dotnet run --project assets/Pack.csproj -c Release -p:ManagedDllDir="$managed" -- "$managed"
 CHECK_CRP=1 python3 -m unittest discover -s tests -v

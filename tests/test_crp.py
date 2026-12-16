@@ -93,23 +93,105 @@ def unpack_object(data):
     assert not r.read()
     return name,fields
 
+def asset_paths(filename):
+    stem,entries=package(DIST/filename)
+    _,components=unpack_object(entries[stem+'_Data'][2])
+    return components['BuildingInfo']['m_paths']
+
+def quadratic(a,b,c,t):
+    return tuple((1-t)**2*x+2*t*(1-t)*z+t*t*y for x,y,z in zip(a,b,c))
+
 @unittest.skipUnless(os.getenv('CHECK_CRP') or (DIST/'PM109.crp').exists(),'先运行 assets/build.sh')
 class Asset(unittest.TestCase):
     def test_vanilla(self): self.check_asset('PM109Roads',False)
     def test_with_pier(self): self.check_asset('PM109',True)
 
+    def test_support_clearance(self):
+        # 按原版高架节点可能生成桥墩的位置检查，宽度含路肩，另留 4 米墩身半径。
+        for filename in ('PM109.crp','PM109Roads.crp'):
+            with self.subTest(filename=filename):
+                roads=asset_paths(filename)
+                supports={p for kind,a,b,c in roads if kind!='Oneway Road' for p in (a,b)}
+                conflicts=set()
+                for kind,a,b,c in roads:
+                    margin=4+(4 if kind=='HighwayRampElevated' else 8)
+                    # 二次曲线分段投影，额外计入弧线相对弦的最大偏差。
+                    n=16
+                    margin+=math.hypot(a[0]-2*c[0]+b[0],a[2]-2*c[2]+b[2])/(4*n*n)
+                    nearby=[p for p in supports if p[1]-min(a[1],b[1])>=4 and
+                            all(min(a[i],b[i],c[i])-margin<=p[i]<=max(a[i],b[i],c[i])+margin for i in (0,2))]
+                    prev=a
+                    for i in range(1,n+1):
+                        cur=quadratic(a,b,c,i/n)
+                        dx,dh,dz=(y-x for x,y in zip(prev,cur))
+                        for p in nearby:
+                            x,h,z=(u-v for u,v in zip(p,prev))
+                            r=max(0,min(1,(x*dx+z*dz)/(dx*dx+dz*dz)))
+                            if h-r*dh>=4 and math.hypot(x-r*dx,z-r*dz)<margin:
+                                conflicts.add(p)
+                        prev=cur
+                self.assertEqual(len(conflicts),0,f'{len(conflicts)} 个桥墩候选点侵入下层道路预留范围，示例 {sorted(conflicts)[:2]}')
+
+    def test_fork_and_end_clearance(self):
+        for file in ('PM109.crp','PM109Roads.crp'):
+            arms=collections.defaultdict(list)
+            for kind,a,b,c in asset_paths(file):
+                if kind=='Oneway Road':continue
+                width=4 if kind=='HighwayRampElevated' else 8
+                arms[a].append((b,c,width))
+                arms[b].append((a,c,width))
+            ends=[p for p in arms if len(arms[p])==1]
+            self.assertEqual(len(ends),8)
+            for p in ends:
+                nearest=min(math.dist(p,q) for q in ends if q!=p)
+                self.assertAlmostEqual(nearest,28,delta=.01)
+            forks=[p for p in arms if len(arms[p])==3]
+            self.assertEqual(len(forks),16)
+            for p in forks:
+                for (a,c,w),(b,d,v) in itertools.combinations(arms[p],2):
+                    # 一代按内侧边线交点裁切岔口，交点之后需保留一段完整桥面。
+                    self.assertEqual(p[1],a[1],p)
+                    self.assertEqual(p[1],b[1],p)
+                    cosine=sum((c[i]-p[i])*(d[i]-p[i]) for i in (0,2))/(math.dist(c,p)*math.dist(d,p))
+                    if cosine<=0:continue
+                    self.assertLess(cosine,math.cos(math.radians(30)),p)
+                    span=min(math.dist(p,a),math.dist(p,b))
+                    pa=quadratic(p,a,c,(span-9)/math.dist(p,a))
+                    pb=quadratic(p,b,d,(span-9)/math.dist(p,b))
+                    gap=math.dist(pa,pb)
+                    self.assertGreater(gap,w+v+2,p)
+
+    def test_separate_decks(self):
+        # 非共节点的路段，在桥面高差不足 6 米处，路肩以外另留 1 米。
+        # 以控制点和两端的包围盒剔除远处路段，再按约 1 米间距采样。
+        decks=[]
+        for kind,a,b,c in asset_paths('PM109.crp'):
+            width=4 if kind=='HighwayRampElevated' else 8
+            n=math.ceil(math.dist(a,c)+math.dist(c,b))
+            curve=[quadratic(a,b,c,i/n) for i in range(n+1)]
+            bounds=[(min(v),max(v)) for v in zip(a,b,c)]
+            for ends,other,box,w in decks:
+                if a in ends or b in ends:continue
+                margin=width+w+1
+                if any(max(lo,l)-min(hi,r)>d for ((lo,hi),(l,r),d) in zip(bounds,box,(margin,6,margin))):
+                    continue
+                for x,h,z in curve:
+                    for px,ph,pz in other:
+                        if abs(h-ph)<6 and math.hypot(x-px,z-pz)<margin:
+                            self.fail(f'桥面间距不足，位置 {(x,h,z)} 与 {(px,ph,pz)}')
+            decks.append(((a,b),curve,bounds,width))
+
     def test_sampled_curves(self):
         # 用二次曲线近似检查目标点，游戏实际成形仍需验收。
         import layout
-        stem,entries=package(DIST/'PM109.crp')
-        _,components=unpack_object(entries[stem+'_Data'][2])
+        roads=asset_paths('PM109.crp')
+        self.assertEqual(roads,asset_paths('PM109Roads.crp'))
         rows=(ROOT/'game/Yanan.txt').read_text().splitlines()
         paths={}
-        for row,(kind,a,b,c) in zip(rows,components['BuildingInfo']['m_paths']):
+        for row,(kind,a,b,c) in zip(rows,roads):
             path=paths.setdefault(row.split()[0],[(a[0],a[2],a[1])])
             for j in range(1,9):
-                t=j/8
-                x,y,h=[(1-t)**2*a[k]+2*t*(1-t)*c[k]+t*t*b[k] for k in (0,2,1)]
+                x,h,y=quadratic(a,b,c,j/8)
                 px,py,ph=path[-1]
                 self.assertLess(abs(h-ph)/math.hypot(x-px,y-py),.07,row)
                 self.assertGreater(math.hypot(x,y),2.5+(4 if kind=='HighwayRampElevated' else 8))

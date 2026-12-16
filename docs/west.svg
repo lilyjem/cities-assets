@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="486" viewBox="0 0 1120 486">
+<rect width="1120" height="486" fill="#102132"/>
+<g font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#f6f8ff">
+<text x="34" y="51" font-size="28" font-weight="bold">西侧引道与分流口</text>
+<text x="1084" y="48" text-anchor="end" font-size="16" fill="#bdd3de">独立资产回读 · 同比例俯视</text>
+<g transform="translate(32,76)">
+<rect width="516" height="338" rx="15" fill="#1b3348"/>
+<text font-size="20" font-weight="bold" x="20" y="37" fill="#ffac72">旧版</text>
+<text font-size="16" x="496" y="36" text-anchor="end">接口中心距 20.3 米　分流夹角 18.5°</text>
+<clipPath id="panel0"><rect x="0" y="51" width="516" height="286"/></clipPath>
+<g clip-path="url(#panel0)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M686.3,176.7 Q626.8,174.9 567.3,173.1 Q507.9,172.7 448.5,172.3 Q384.9,170.4 321.3,168.4 Q265.6,170.9 210.0,173.3 Q157.6,175.1 105.2,176.8" stroke="#839bab" stroke-width="43.2"/><path d="M686.3,176.7 Q626.8,174.9 567.3,173.1 Q507.9,172.7 448.5,172.3 Q384.9,170.4 321.3,168.4 Q265.6,170.9 210.0,173.3 Q157.6,175.1 105.2,176.8" stroke="#2b445a" stroke-width="39.2"/><path d="M686.3,176.7 Q626.8,174.9 567.3,173.1 Q507.9,172.7 448.5,172.3 Q384.9,170.4 321.3,168.4 Q265.6,170.9 210.0,173.3 Q157.6,175.1 105.2,176.8" stroke="#839bab" stroke-width="1.8" stroke-dasharray="8 6"/>
+<path d="M84.6,227.6 Q143.4,227.1 202.2,226.6 Q259.1,226.8 316.0,227.0 Q375.3,221.1 434.8,216.7 Q497.2,216.2 559.6,217.5 Q622.1,219.4 684.6,221.2" stroke="#839bab" stroke-width="43.2"/><path d="M84.6,227.6 Q143.4,227.1 202.2,226.6 Q259.1,226.8 316.0,227.0 Q375.3,221.1 434.8,216.7 Q497.2,216.2 559.6,217.5 Q622.1,219.4 684.6,221.2" stroke="#2b445a" stroke-width="39.2"/><path d="M84.6,227.6 Q143.4,227.1 202.2,226.6 Q259.1,226.8 316.0,227.0 Q375.3,221.1 434.8,216.7 Q497.2,216.2 559.6,217.5 Q622.1,219.4 684.6,221.2" stroke="#839bab" stroke-width="1.8" stroke-dasharray="8 6"/>
+<path d="M659.9,139.2 Q603.9,139.3 547.9,139.4 Q487.7,136.7 427.7,138.1 Q374.1,151.2 321.3,168.4" stroke="#ffac72" stroke-width="21.6"/><path d="M659.9,139.2 Q603.9,139.3 547.9,139.4 Q487.7,136.7 427.7,138.1 Q374.1,151.2 321.3,168.4" stroke="#2b445a" stroke-width="17.6"/><path d="M659.9,139.2 Q603.9,139.3 547.9,139.4 Q487.7,136.7 427.7,138.1 Q374.1,151.2 321.3,168.4" stroke="#ffac72" stroke-width="1.8" stroke-dasharray="8 6"/>
+<path d="M316.0,227.0 Q374.5,240.3 433.4,250.8 Q490.4,251.9 547.6,251.0 Q597.7,252.5 664.3,257.7" stroke="#ffac72" stroke-width="21.6"/><path d="M316.0,227.0 Q374.5,240.3 433.4,250.8 Q490.4,251.9 547.6,251.0 Q597.7,252.5 664.3,257.7" stroke="#2b445a" stroke-width="17.6"/><path d="M316.0,227.0 Q374.5,240.3 433.4,250.8 Q490.4,251.9 547.6,251.0 Q597.7,252.5 664.3,257.7" stroke="#ffac72" stroke-width="1.8" stroke-dasharray="8 6"/>
+<circle cx="316.0" cy="227.0" r="5" fill="#ffac72" stroke="#102132" stroke-width="2"/>
+<circle cx="84.6" cy="227.6" r="5" fill="#ffac72" stroke="#102132" stroke-width="2"/>
+<circle cx="105.2" cy="176.8" r="5" fill="#ffac72" stroke="#102132" stroke-width="2"/>
+<circle cx="433.4" cy="250.8" r="5" fill="#ffac72" stroke="#102132" stroke-width="2"/>
+<circle cx="434.8" cy="216.7" r="5" fill="#ffac72" stroke="#102132" stroke-width="2"/>
+</g></g>
+<g transform="translate(572,76)">
+<rect width="516" height="338" rx="15" fill="#1b3348"/>
+<text font-size="20" font-weight="bold" x="20" y="37" fill="#59e4bf">修订版</text>
+<text font-size="16" x="496" y="36" text-anchor="end">接口中心距 28.0 米　分流夹角 40.3°</text>
+<clipPath id="panel1"><rect x="0" y="51" width="516" height="286"/></clipPath>
+<g clip-path="url(#panel1)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M672.8,159.9 Q613.1,154.6 553.1,156.2 Q489.0,159.5 425.1,155.0 Q372.2,149.0 319.9,139.7 Q257.8,144.0 195.6,148.4 Q132.8,149.7 70.0,151.1" stroke="#839bab" stroke-width="43.2"/><path d="M672.8,159.9 Q613.1,154.6 553.1,156.2 Q489.0,159.5 425.1,155.0 Q372.2,149.0 319.9,139.7 Q257.8,144.0 195.6,148.4 Q132.8,149.7 70.0,151.1" stroke="#2b445a" stroke-width="39.2"/><path d="M672.8,159.9 Q613.1,154.6 553.1,156.2 Q489.0,159.5 425.1,155.0 Q372.2,149.0 319.9,139.7 Q257.8,144.0 195.6,148.4 Q132.8,149.7 70.0,151.1" stroke="#839bab" stroke-width="1.8" stroke-dasharray="8 6"/>
+<path d="M71.5,226.6 Q130.6,225.2 189.8,223.8 Q252.9,225.4 316.0,227.0 Q365.6,213.4 416.5,206.4 Q481.4,203.0 546.2,207.7 Q608.6,210.5 671.0,213.4" stroke="#839bab" stroke-width="43.2"/><path d="M71.5,226.6 Q130.6,225.2 189.8,223.8 Q252.9,225.4 316.0,227.0 Q365.6,213.4 416.5,206.4 Q481.4,203.0 546.2,207.7 Q608.6,210.5 671.0,213.4" stroke="#2b445a" stroke-width="39.2"/><path d="M71.5,226.6 Q130.6,225.2 189.8,223.8 Q252.9,225.4 316.0,227.0 Q365.6,213.4 416.5,206.4 Q481.4,203.0 546.2,207.7 Q608.6,210.5 671.0,213.4" stroke="#839bab" stroke-width="1.8" stroke-dasharray="8 6"/>
+<path d="M648.1,108.8 Q590.4,100.2 532.3,96.2 Q473.0,93.2 413.8,98.4 Q365.2,115.3 319.9,139.7" stroke="#59e4bf" stroke-width="21.6"/><path d="M648.1,108.8 Q590.4,100.2 532.3,96.2 Q473.0,93.2 413.8,98.4 Q365.2,115.3 319.9,139.7" stroke="#2b445a" stroke-width="17.6"/><path d="M648.1,108.8 Q590.4,100.2 532.3,96.2 Q473.0,93.2 413.8,98.4 Q365.2,115.3 319.9,139.7" stroke="#59e4bf" stroke-width="1.8" stroke-dasharray="8 6"/>
+<path d="M316.0,227.0 Q362.7,248.7 412.1,262.8 Q471.9,268.9 531.8,266.8 Q591.5,264.8 651.2,262.8" stroke="#59e4bf" stroke-width="21.6"/><path d="M316.0,227.0 Q362.7,248.7 412.1,262.8 Q471.9,268.9 531.8,266.8 Q591.5,264.8 651.2,262.8" stroke="#2b445a" stroke-width="17.6"/><path d="M316.0,227.0 Q362.7,248.7 412.1,262.8 Q471.9,268.9 531.8,266.8 Q591.5,264.8 651.2,262.8" stroke="#59e4bf" stroke-width="1.8" stroke-dasharray="8 6"/>
+<circle cx="316.0" cy="227.0" r="5" fill="#59e4bf" stroke="#102132" stroke-width="2"/>
+<circle cx="71.5" cy="226.6" r="5" fill="#59e4bf" stroke="#102132" stroke-width="2"/>
+<circle cx="70.0" cy="151.1" r="5" fill="#59e4bf" stroke="#102132" stroke-width="2"/>
+<circle cx="412.1" cy="262.8" r="5" fill="#59e4bf" stroke="#102132" stroke-width="2"/>
+<circle cx="416.5" cy="206.4" r="5" fill="#59e4bf" stroke="#102132" stroke-width="2"/>
+</g></g>
+<text x="34" y="454" font-size="15" fill="#bdd3de">灰色为主线，彩色为匝道。线宽按估算路幅绘制，未模拟游戏的接缝裁切和护栏渲染。</text>
+<text x="1086" y="454" text-anchor="end" font-size="13" fill="#bdd3de">© OpenStreetMap 贡献者 · ODbL</text>
+</g></svg>
