@@ -12,9 +12,10 @@ internal static partial class Pack
     const string Title="上海 · 延安东路立交";
     const string PierName="PM109Pier";
     const string RoadClass="Small Road";
-    const string Info="右行 · 实尺五层互通。默认高度放在平整空地，东西接口 8 米、南北接口 20 米。道路数据 © OpenStreetMap 贡献者。";
-    static readonly string[] Lines=File.ReadAllLines("game/Yanan.txt");
-    static readonly byte[] Thumbnail=File.ReadAllBytes("assets/thumb.png");
+    const string Info="基于公开地图数据制作的五层互通立交（右行），东西高架接口 8 米、南北高架接口 20 米，建议在平整空地以默认高度放置。道路数据 © OpenStreetMap 贡献者。";
+    const string PierInfo="中央标志性艺术支柱，银钢柱身配九龙盘绕铜雕纹饰与四层十字盖梁，高约 30 米。";
+    const string HomeShortInfo="现代滨江 S 形双翼超高层住宅，16×16 格 · 5 级 · 1,600 户。";
+    const string HomeInfo="现代滨江 S 形双翼超高层住宅，采用蓝灰曲面玻璃幕墙与三层夜景裙房设计，楼高 209 米，配阶梯景观花坛、屋面空中花园与原版广场绿化夜灯，可容纳 1,600 户家庭。16×16 格沿街放置，需启用 Ploppable RICO Revisited。";
 
     // 文件中的类型名要可被游戏自带的 Mono 解析。
     static void Header(PackageWriter w,Type type,string name=null)
@@ -52,9 +53,9 @@ internal static partial class Pack
         return package.AddAsset(key,body.ToArray(),kind);
     }
 
-    static void ObjectStart(PackageWriter w,int extra)
+    static void ObjectStart(PackageWriter w,int extra,int layer=0)
     {
-        w.Write("Untagged"); w.Write(0); w.Write(false); w.Write(extra+1);
+        w.Write("Untagged"); w.Write(layer); w.Write(false); w.Write(extra+1);
         Header(w,typeof(Transform));
         w.Write(new Vector3(0,0,0));
         w.Write(new Quaternion(0,0,0,1));
@@ -68,8 +69,9 @@ internal static partial class Pack
 
     static void Atlas(PackageWriter w)
     {
+        byte[] thumbnail=File.ReadAllBytes("assets/thumb.png");
         w.Write("PM109Atlas");
-        w.Write(Thumbnail.Length); w.Write(Thumbnail);
+        w.Write(thumbnail.Length); w.Write(thumbnail);
         w.Write("UI/Default UI Shader"); w.Write(0);
         string[] states={"","Focused","Hovered","Pressed","Disabled"};
         w.Write(states.Length);
@@ -79,6 +81,9 @@ internal static partial class Pack
             w.Write("PM109Thumb"+suffix);
         }
     }
+
+    static readonly Lazy<string[]> RoadLines=new(()=>File.ReadAllLines("game/Yanan.txt"));
+    static string[] Lines => RoadLines.Value;
 
     static void Paths(PackageWriter w,NcrPlan plan)
     {
@@ -121,6 +126,7 @@ internal static partial class Pack
 
     static void Metadata(Package p,string key,Asset obj,Asset picture,bool prop,string title,int triangles=0,int lod=0,Asset userData=null)
     {
+        bool home=key==Residence;
         void Mods(PackageWriter writer)
         {
             if (userData==null) { writer.Write(0); return; }
@@ -132,18 +138,21 @@ internal static partial class Pack
                 ("name",title),("assetRef",obj),("imageRef",picture),
                 ("steamPreviewRef",picture),("timeStamp",new DateTime(2026,12,16,0,0,0,DateTimeKind.Utc)),
                 ("type",prop?CustomAssetMetaData.Type.Prop:CustomAssetMetaData.Type.Building),
-                ("steamTags",new[]{prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)Mods),
+                ("steamTags",new[]{home?"Residential High":prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)Mods),
                 ("guid",new Guid(Convert.FromHexString(obj.checksum)).ToString()),
-                ("width",0),("length",0),("level",ItemClass.Level.Level1),
-                ("service",ItemClass.Service.Road),("subService",ItemClass.SubService.None),
-                ("vehicleType",prop?VehicleInfo.VehicleType.None:VehicleInfo.VehicleType.Car),
+                ("width",home?16:0),("length",home?16:0),("level",home?ItemClass.Level.Level5:ItemClass.Level.Level1),
+                ("service",home?ItemClass.Service.Residential:ItemClass.Service.Road),
+                ("subService",home?ItemClass.SubService.ResidentialHigh:ItemClass.SubService.None),
+                ("vehicleType",prop||home?VehicleInfo.VehicleType.None:VehicleInfo.VehicleType.Car),
                 ("triangles",triangles),("lodTriangles",lod)];
         if (userData!=null) fields.Add(("userDataRef",userData));
         Add<CustomAssetMetaData>(p,key,UserAssetType.CustomAssetMetaData,w=>Fields<CustomAssetMetaData>(w,fields.ToArray()));
-        string description=userData==null?Info:"请先启用 Harmony 和 Node Controller Renewal。"+Info;
+        string description=home?HomeInfo:prop?PierInfo:userData==null?Info:"内含盘龙柱与 16 处分合流节点优化，需启用 Harmony 与 Node Controller Renewal。"+Info;
+        string shortDesc=home?HomeShortInfo:description;
         var locale=new Locale();
-        foreach (string id in new[]{prop?"PROP_TITLE":"BUILDING_TITLE",prop?"PROP_DESC":"BUILDING_DESC",prop?"PROP_SHORT_DESC":"BUILDING_SHORT_DESC"})
-            locale.AddLocalizedString(new Locale.Key{m_Identifier=id,m_Key=obj.name},id.EndsWith("TITLE")?title:description);
+        foreach (string id in prop?new[]{"PROPS_TITLE","PROPS_DESC"}:new[]{"BUILDING_TITLE","BUILDING_DESC","BUILDING_SHORT_DESC"})
+            locale.AddLocalizedString(new Locale.Key{m_Identifier=id,m_Key=obj.name},
+                id.EndsWith("TITLE")?title:id.EndsWith("SHORT_DESC")?shortDesc:description);
         p.AddAsset(key+"_Locale",locale);
     }
 
@@ -182,7 +191,7 @@ internal static partial class Pack
     static void Build(string key,bool pier)
     {
         // 临时包避免初始化 Unity 主线程的 PackageManager 事件。
-        string path=Path.GetFullPath("dist/"+key+".crp");
+        string path=Path.GetFullPath(key==Residence?$"dist/{key}/{key}.crp":$"dist/{key}.crp");
         string temp=Path.GetTempFileName();
         try
         {
@@ -193,7 +202,8 @@ internal static partial class Pack
                 seed.Write(0); seed.Write(seed.BaseStream.Position+8);
             }
             var p=new Package(null,temp,true);
-            Write(p,pier);
+            if (key==Residence) WriteResidence(p);
+            else Write(p,pier);
             var save=typeof(Package).GetMethod("Save",BindingFlags.NonPublic|BindingFlags.Instance,null,
                 new[]{typeof(string),typeof(Stream),typeof(bool)},null);
             using (var output=File.Create(path))
@@ -216,18 +226,22 @@ internal static partial class Pack
                 var locale=check.Find(asset.name+"_Locale").Instantiate<Locale>();
                 if (meta.assetRef.name!=asset.name+"_Data" || meta.imageRef==null ||
                     locale==null || meta.steamTags.Length!=1) throw new InvalidDataException(asset.name);
-                string id=meta.type==CustomAssetMetaData.Type.Building?"BUILDING_TITLE":"PROP_TITLE";
-                if (locale.GetUnchecked(new Locale.Key{m_Identifier=id,m_Key=meta.assetRef.name})!=meta.name)
-                    throw new InvalidDataException("本地化标题与元数据不一致");
+                string id=meta.type==CustomAssetMetaData.Type.Building?"BUILDING_TITLE":"PROPS_TITLE";
+                string descId=meta.type==CustomAssetMetaData.Type.Building?"BUILDING_DESC":"PROPS_DESC";
+                if (locale.GetUnchecked(new Locale.Key{m_Identifier=id,m_Key=meta.assetRef.name})!=meta.name ||
+                    string.IsNullOrEmpty(locale.GetUnchecked(new Locale.Key{m_Identifier=descId,m_Key=meta.assetRef.name})))
+                    throw new InvalidDataException("本地化标题或说明与元数据不一致");
                 ReadBack.Verify(check,meta,pier);
                 Console.WriteLine($"{key}.crp 已读回 {meta.name}  {meta.assetRef.name}  {meta.assetRef.checksum}");
             }
         }
         finally { File.Delete(temp); }
     }
-    internal static void Run()
+    internal static void Run(string target)
     {
         Directory.CreateDirectory("dist");
+        if (target==Residence) { Build(Residence,false); return; }
+        if (target!=null) throw new ArgumentException(target);
         Build("PM109Roads",false);
         Build("PM109",true);
         Build(NcrPlan.Key,true);

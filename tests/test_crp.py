@@ -1,6 +1,6 @@
 """从最终文件独立读取，不调用写包代码。"""
 import gzip,xml.etree.ElementTree as ET
-import hashlib,io,math,struct,unittest,os,collections,itertools
+import hashlib,io,math,struct,unittest,os,collections,itertools,zlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 DIST=ROOT/'dist'
@@ -22,6 +22,41 @@ class Reader(io.BytesIO):
         return self.text().split(',')[0]
     def array(self,fmt):
         return [self.val(fmt) for _ in range(self.val('i'))]
+
+def decode_rgb_png(png):
+    assert png[:8]==b'\x89PNG\r\n\x1a\n'
+    pos,width,height,idat=8,0,0,bytearray()
+    while pos<len(png):
+        length,kind=struct.unpack('>I4s',png[pos:pos+8])
+        chunk=png[pos+8:pos+8+length]
+        pos+=12+length
+        if kind==b'IHDR':
+            width,height,depth,color=struct.unpack('>IIBB',chunk[:10])
+            assert (depth,color)==(8,2)
+        elif kind==b'IDAT':
+            idat.extend(chunk)
+    raw=zlib.decompress(idat)
+    stride=width*3
+    prev=bytearray(stride)
+    out=bytearray()
+    for y in range(height):
+        filt=raw[y*(stride+1)]
+        row=bytearray(raw[y*(stride+1)+1:(y+1)*(stride+1)])
+        for i in range(stride):
+            a=row[i-3] if i>=3 else 0
+            b=prev[i]
+            c=prev[i-3] if i>=3 else 0
+            if filt==1: row[i]=(row[i]+a)&255
+            elif filt==2: row[i]=(row[i]+b)&255
+            elif filt==3: row[i]=(row[i]+((a+b)>>1))&255
+            elif filt==4:
+                p=a+b-c
+                pa,pb,pc=abs(p-a),abs(p-b),abs(p-c)
+                row[i]=(row[i]+(a if pa<=pb and pa<=pc else (b if pb<=pc else c)))&255
+            else: assert filt==0
+        out.extend(row)
+        prev=row
+    return width,height,bytes(out)
 
 def package(path):
     r=Reader(path.read_bytes())
@@ -286,7 +321,13 @@ class Asset(unittest.TestCase):
             self.assertIn(entries['PM109Pier_Data'][1].encode(),entries['PM109Pier'][2])
             _,model=unpack_object(entries['PM109Pier_Data'][2])
             self.assertEqual(Reader(assets[model['PropInfo']['m_generatedInfo']]).header(),'PropInfoGen')
-            _,lod=unpack_object(assets[model['PropInfo']['m_lodObject']])
+            lod_blob=assets[model['PropInfo']['m_lodObject']]
+            _,lod=unpack_object(lod_blob)
+            for go_blob in (entries['PM109Pier_Data'][2],lod_blob):
+                gr=Reader(go_blob)
+                self.assertEqual(gr.header(),'UnityEngine.GameObject')
+                gr.text()
+                self.assertEqual((gr.text(),gr.val('i')),('Untagged',10))
             for obj in (model,lod):
                 mesh=Reader(assets[obj['UnityEngine.MeshFilter']['mesh']])
                 self.assertEqual(mesh.header(),'UnityEngine.Mesh')
@@ -301,7 +342,29 @@ class Asset(unittest.TestCase):
                 self.assertTrue(min(tris)>=0 and max(tris)<len(vs) and len(tris)%3==0)
                 self.assertEqual(mesh.read(),b'')
                 mat,=obj['UnityEngine.MeshRenderer']['material']
-                self.assertEqual(Reader(assets[mat]).header(),'UnityEngine.Material')
+                mr=Reader(assets[mat])
+                self.assertEqual(mr.header(),'UnityEngine.Material')
+                self.assertEqual((mr.text(),mr.text()),('PierMaterial','Custom/Props/Prop/Default'))
+                self.assertEqual((mr.val('ii'),mr.text(),mr.val('ffff')),((4,0),'_Color',(1,1,1,1)))
+                for slot,file in [('_MainTex','diffuse'),('_XYSMap','surface'),('_ACIMap','mask')]:
+                    self.assertEqual((mr.val('i'),mr.text(),mr.val('?')),(3,slot,False))
+                    tr=Reader(assets[mr.text()])
+                    self.assertEqual(tr.header(),'UnityEngine.Texture2D')
+                    self.assertEqual(tr.text(),'Pier'+slot)
+                    self.assertEqual(tr.val('?i'),(slot!='_MainTex',1))
+                    png=tr.read(tr.val('i'))
+                    self.assertEqual(png,(ROOT/'assets'/(file+'.png')).read_bytes())
+                    self.assertFalse(tr.read())
+                    w,_,px=decode_rgb_png(png)
+                    if slot=='_ACIMap':
+                        self.assertEqual(set(px[0::3]),{0})
+                        self.assertEqual(set(px[1::3]),{255})
+                        self.assertEqual(set(px[2::3]),{0})
+                    elif slot=='_XYSMap':
+                        row=w*32
+                        cols=[px[(row+x)*3+2] for x in (8,24,40,56)]
+                        self.assertEqual(cols,[255-s for s in (95,160,24,38)])
+                self.assertFalse(mr.read())
         paths=f['m_paths']
         lines=(ROOT/'game/Yanan.txt').read_text().splitlines()
         self.assertEqual(len(paths),318)

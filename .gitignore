@@ -12,3 +12,5 @@ dist/*
 !dist/PM109NCR.crp
 libs/
 *.osm
+!dist/LJ1600/
+!dist/LJ1600/LJ1600.crp

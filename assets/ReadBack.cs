@@ -22,7 +22,8 @@ internal static class ReadBack
             return PackageHelper.CustomDeserialize(package,type,reader);
         if (type==typeof(ItemClass))
         {
-            if (reader.ReadString()!="Small Road") throw new InvalidDataException("道路类引用异常");
+            string expected=package.packageName==Pack.Residence?"High Residential - Level5":"Small Road";
+            if (reader.ReadString()!=expected) throw new InvalidDataException("分类引用异常");
             return Stub<ItemClass>();
         }
         if (type==typeof(BuildingInfoGen) || type==typeof(PropInfoGen) || type==typeof(GameObject))
@@ -46,6 +47,11 @@ internal static class ReadBack
     {
         foreach (var road in new[]{"Highway Elevated","HighwayRampElevated","Oneway Road"}) Register<NetInfo>(road);
         if (pier) Register<PropInfo>(package.packageName+".PM109Pier_Data");
+        if (package.packageName==Pack.Residence)
+        {
+            foreach (var name in Pack.ResidencePropNames) Register<PropInfo>(name);
+            foreach (var name in Pack.ResidenceTreeNames) Register<TreeInfo>(name);
+        }
         PackageDeserializer.SetCustomDeserializer(Resolve);
         try
         {
@@ -68,6 +74,17 @@ internal static class ReadBack
                     method.Invoke(null,new object[]{package,component,r});
                     if (component is BuildingInfo b)
                     {
+                        if (package.packageName==Pack.Residence)
+                        {
+                            if (b.m_cellWidth!=16 || b.m_cellLength!=16 || b.m_lodObject is null ||
+                                b.m_placementMode!=BuildingInfo.PlacementMode.Roadside ||
+                                meta.width!=16 || meta.length!=16 || meta.service!=ItemClass.Service.Residential ||
+                                meta.subService!=ItemClass.SubService.ResidentialHigh || meta.level!=ItemClass.Level.Level5 ||
+                                b.m_props.Length is 0 or > 64 || b.m_props.Any(x=>(x.m_prop is not null)==(x.m_tree is not null)))
+                                throw new InvalidDataException("住宅尺寸、分类、放置方式、装饰物或远景引用异常");
+                            Console.WriteLine($"已在占位资源目录下读回 {b.m_props.Length} 件住宅绿化与广场装饰");
+                            continue;
+                        }
                         if (b.m_paths.Length!=318 || b.m_paths.Any(x=>x.m_netInfo is null || x.m_nodes.Length!=2 ||
                             x.m_curveTargets.Length!=1 || x.m_invertSegments) ||
                             b.m_props.Length!=(pier?1:0) || b.m_props.Any(x=>x.m_prop is null))

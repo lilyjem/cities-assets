@@ -12,4 +12,4 @@ AssemblyLoadContext.Default.Resolving += (ctx, name) => {
     bytes.Position=0;
     return ctx.LoadFromStream(bytes);
 };
-Pack.Run();
+Pack.Run(args.Length > 1 ? args[1] : null);
