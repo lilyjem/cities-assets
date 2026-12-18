@@ -60,6 +60,7 @@ def palette(name,colors):
     image.filepath_raw=str(root/(name+'.png'))
     image.file_format='PNG'
     image.save()
+# 游戏导入器反转 XYS 蓝通道与 ACI 红绿通道：XYS.B=255-反光，ACI=(255-不透明度, 255-改色遮罩, 自发光)。
 palette('diffuse',[(179,190,199),(240,170,57),(176,174,168),(42,48,52)])
-palette('surface',[(128,128,s) for s in (95,160,24,38)])
-palette('mask',[(255,0,0)]*4)
+palette('surface',[(128,128,255-s) for s in (95,160,24,38)])
+palette('mask',[(0,255,0)]*4)
