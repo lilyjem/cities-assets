@@ -16,6 +16,8 @@ internal static partial class Pack
     const string PierInfo="中央标志性艺术支柱，银钢柱身配九龙盘绕铜雕纹饰与四层十字盖梁，高约 30 米。";
     const string HomeShortInfo="现代滨江 S 形双翼超高层住宅，16×16 格 · 5 级 · 1,600 户。";
     const string HomeInfo="现代滨江 S 形双翼超高层住宅，采用蓝灰曲面玻璃幕墙与三层夜景裙房设计，楼高 209 米，配阶梯景观花坛、屋面空中花园与原版广场绿化夜灯，可容纳 1,600 户家庭。16×16 格沿街放置，需启用 Ploppable RICO Revisited。";
+    const string MallShortInfo="大型双塔空中连廊商业综合体，16×16 格 · 3 级 · 1,200 岗位 · 1,024 消费位。";
+    const string MallInfo="大型现代都市商业综合体，采用 152 米/122 米错落双塔、标志性高空双层玻璃连廊与六层暖光玻璃裙房设计，配喷泉广场、阶梯花坛、屋面退台花园与原版绿化夜灯，提供 1,200 个就业岗位与 1,024 个同时消费位。16×16 格沿街放置，需启用 Ploppable RICO Revisited。";
 
     // 文件中的类型名要可被游戏自带的 Mono 解析。
     static void Header(PackageWriter w,Type type,string name=null)
@@ -126,7 +128,7 @@ internal static partial class Pack
 
     static void Metadata(Package p,string key,Asset obj,Asset picture,bool prop,string title,int triangles=0,int lod=0,Asset userData=null)
     {
-        bool home=key==Residence;
+        bool home=key==Residence, mall=key==Commercial, building=home||mall;
         void Mods(PackageWriter writer)
         {
             if (userData==null) { writer.Write(0); return; }
@@ -136,19 +138,20 @@ internal static partial class Pack
         }
         List<(string,object)> fields=[
                 ("name",title),("assetRef",obj),("imageRef",picture),
-                ("steamPreviewRef",picture),("timeStamp",new DateTime(2026,12,16,0,0,0,DateTimeKind.Utc)),
+                ("steamPreviewRef",picture),("timeStamp",new DateTime(2026,12,18,0,0,0,DateTimeKind.Utc)),
                 ("type",prop?CustomAssetMetaData.Type.Prop:CustomAssetMetaData.Type.Building),
-                ("steamTags",new[]{home?"Residential High":prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)Mods),
+                ("steamTags",new[]{home?"Residential High":mall?"Commercial High":prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)Mods),
                 ("guid",new Guid(Convert.FromHexString(obj.checksum)).ToString()),
-                ("width",home?16:0),("length",home?16:0),("level",home?ItemClass.Level.Level5:ItemClass.Level.Level1),
-                ("service",home?ItemClass.Service.Residential:ItemClass.Service.Road),
-                ("subService",home?ItemClass.SubService.ResidentialHigh:ItemClass.SubService.None),
-                ("vehicleType",prop||home?VehicleInfo.VehicleType.None:VehicleInfo.VehicleType.Car),
+                ("width",building?16:0),("length",building?16:0),
+                ("level",home?ItemClass.Level.Level5:mall?ItemClass.Level.Level3:ItemClass.Level.Level1),
+                ("service",home?ItemClass.Service.Residential:mall?ItemClass.Service.Commercial:ItemClass.Service.Road),
+                ("subService",home?ItemClass.SubService.ResidentialHigh:mall?ItemClass.SubService.CommercialHigh:ItemClass.SubService.None),
+                ("vehicleType",prop||building?VehicleInfo.VehicleType.None:VehicleInfo.VehicleType.Car),
                 ("triangles",triangles),("lodTriangles",lod)];
         if (userData!=null) fields.Add(("userDataRef",userData));
         Add<CustomAssetMetaData>(p,key,UserAssetType.CustomAssetMetaData,w=>Fields<CustomAssetMetaData>(w,fields.ToArray()));
-        string description=home?HomeInfo:prop?PierInfo:userData==null?Info:"内含盘龙柱与 16 处分合流节点优化，需启用 Harmony 与 Node Controller Renewal。"+Info;
-        string shortDesc=home?HomeShortInfo:description;
+        string description=home?HomeInfo:mall?MallInfo:prop?PierInfo:userData==null?Info:"内含盘龙柱与 16 处分合流节点优化，需启用 Harmony 与 Node Controller Renewal。"+Info;
+        string shortDesc=home?HomeShortInfo:mall?MallShortInfo:description;
         var locale=new Locale();
         foreach (string id in prop?new[]{"PROPS_TITLE","PROPS_DESC"}:new[]{"BUILDING_TITLE","BUILDING_DESC","BUILDING_SHORT_DESC"})
             locale.AddLocalizedString(new Locale.Key{m_Identifier=id,m_Key=obj.name},
@@ -191,7 +194,8 @@ internal static partial class Pack
     static void Build(string key,bool pier)
     {
         // 临时包避免初始化 Unity 主线程的 PackageManager 事件。
-        string path=Path.GetFullPath(key==Residence?$"dist/{key}/{key}.crp":$"dist/{key}.crp");
+        string path=Path.GetFullPath(key is Residence or Commercial?$"dist/{key}/{key}.crp":$"dist/{key}.crp");
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
         string temp=Path.GetTempFileName();
         try
         {
@@ -203,6 +207,7 @@ internal static partial class Pack
             }
             var p=new Package(null,temp,true);
             if (key==Residence) WriteResidence(p);
+            else if (key==Commercial) WriteCommercial(p);
             else Write(p,pier);
             var save=typeof(Package).GetMethod("Save",BindingFlags.NonPublic|BindingFlags.Instance,null,
                 new[]{typeof(string),typeof(Stream),typeof(bool)},null);
@@ -241,6 +246,7 @@ internal static partial class Pack
     {
         Directory.CreateDirectory("dist");
         if (target==Residence) { Build(Residence,false); return; }
+        if (target==Commercial) { Build(Commercial,false); return; }
         if (target!=null) throw new ArgumentException(target);
         Build("PM109Roads",false);
         Build("PM109",true);

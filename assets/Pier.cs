@@ -5,10 +5,10 @@ using Kind=ColossalFramework.Packaging.Package.AssetType;
 
 internal static partial class Pack
 {
-    static Asset Model(Package p,string file,string key,out int triangles,MeshArea building=null)
+    static Asset Model(Package p,string file,string key,out int triangles,MeshArea building=null,string folder="residence")
     {
-        bool residence=building is not null;
-        using var r=new BinaryReader(File.OpenRead((residence?"residence/":"assets/")+file+".bin"));
+        bool uvMesh=building is not null;
+        using var r=new BinaryReader(File.OpenRead((uvMesh?folder+"/":"assets/")+file+".bin"));
         int count=r.ReadInt32(),indices=r.ReadInt32();
         triangles=indices/3;
         var vertices=new Vector3[count];
@@ -23,12 +23,12 @@ internal static partial class Pack
             vertices[i]=Point();
             normals[i]=Point();
             var t=Point();
-            tangents[i]=new Vector4(t.x,t.y,t.z,residence?r.ReadSingle():1);
-            uv[i]=residence?new Vector2(r.ReadSingle(),r.ReadSingle()):new Vector2((r.ReadByte()+.5f)/4,.5f);
+            tangents[i]=new Vector4(t.x,t.y,t.z,uvMesh?r.ReadSingle():1);
+            uv[i]=uvMesh?new Vector2(r.ReadSingle(),r.ReadSingle()):new Vector2((r.ReadByte()+.5f)/4,.5f);
             colors[i]=new Color(1,1,1,1);
         }
         for (int i=0;i<indices;i++) faces[i]=r.ReadUInt16();
-        if (residence)
+        if (uvMesh)
         {
             for (int i=0;i<indices;i+=3)
             {

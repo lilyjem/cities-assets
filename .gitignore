@@ -14,3 +14,5 @@ libs/
 *.osm
 !dist/LJ1600/
 !dist/LJ1600/LJ1600.crp
+!dist/WL1200/
+!dist/WL1200/WL1200.crp
