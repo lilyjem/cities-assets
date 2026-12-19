@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PloppableRICODefinition>
+  <Buildings>
+    <Building name="QJ2000" service="office" sub-service="generic" level="3"
+              ui-category="office" workplaces="0,200,700,1100" construction-cost="880000"
+              enable-rico="true" growable="false" ignore-reality="true" />
+  </Buildings>
+</PloppableRICODefinition>
