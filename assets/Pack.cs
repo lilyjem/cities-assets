@@ -20,6 +20,8 @@ internal static partial class Pack
     const string MallInfo="大型现代都市商业综合体，采用 152 米/122 米错落双塔、标志性高空双层玻璃连廊与六层暖光玻璃裙房设计，配喷泉广场、阶梯花坛、屋面退台花园与原版绿化夜灯，提供 1,200 个就业岗位与 1,024 个同时消费位。16×16 格沿街放置，需启用 Ploppable RICO Revisited。";
     const string FactoryShortInfo="零污染透明玻璃智造超级工厂，16×16 格 · 3 级一般工业 · 1,200 岗位 · 409 产能。";
     const string FactoryInfo="现代零污染公园式透明玻璃工厂，采用 48 米圆柱玻璃立体成品展示塔、全通透落地玻璃装配大厅、屋顶光伏阵列与镜面水庭花园设计，零土地与零噪音污染，提供 1,200 个就业岗位与 409 满级一般工业产能稳定供应商业区。16×16 格沿街放置，需启用 Ploppable RICO Revisited。";
+    const string OfficeShortInfo="现代双翼巨拱超高层 CBD 办公地标，16×16 格 · 3 级办公 · 2,000 岗位。";
+    const string OfficeInfo="现代滨江双翼超高层 CBD 金融办公地标，楼高 260 米，采用对称弧面展翼双塔、中央 45 米跨度月门钢结构悬挑巨拱、高空生态天桥与流线幕墙竖肋设计，配钱塘潮涌镜面水廊、弧形曲线绿岛与现代下沉雕塑广场，零污染且无货运车流压力，提供 2,000 个高学历办公岗位。16×16 格沿街放置，需启用 Ploppable RICO Revisited。";
 
     // 文件中的类型名要可被游戏自带的 Mono 解析。
     static void Header(PackageWriter w,Type type,string name=null)
@@ -130,7 +132,7 @@ internal static partial class Pack
 
     static void Metadata(Package p,string key,Asset obj,Asset picture,bool prop,string title,int triangles=0,int lod=0,Asset userData=null)
     {
-        bool home=key==Residence, mall=key==Commercial, plant=key==Factory, building=home||mall||plant;
+        bool home=key==Residence, mall=key==Commercial, plant=key==Factory, office=key==Office, building=home||mall||plant||office;
         void Mods(PackageWriter writer)
         {
             if (userData==null) { writer.Write(0); return; }
@@ -142,18 +144,18 @@ internal static partial class Pack
                 ("name",title),("assetRef",obj),("imageRef",picture),
                 ("steamPreviewRef",picture),("timeStamp",new DateTime(2026,12,18,0,0,0,DateTimeKind.Utc)),
                 ("type",prop?CustomAssetMetaData.Type.Prop:CustomAssetMetaData.Type.Building),
-                ("steamTags",new[]{home?"Residential High":mall?"Commercial High":plant?"Industrial":prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)Mods),
+                ("steamTags",new[]{home?"Residential High":mall?"Commercial High":plant?"Industrial":office?"Office":prop?"Prop":"Intersection"}),("mods",(Action<PackageWriter>)Mods),
                 ("guid",new Guid(Convert.FromHexString(obj.checksum)).ToString()),
                 ("width",building?16:0),("length",building?16:0),
-                ("level",home?ItemClass.Level.Level5:mall||plant?ItemClass.Level.Level3:ItemClass.Level.Level1),
-                ("service",home?ItemClass.Service.Residential:mall?ItemClass.Service.Commercial:plant?ItemClass.Service.Industrial:ItemClass.Service.Road),
-                ("subService",home?ItemClass.SubService.ResidentialHigh:mall?ItemClass.SubService.CommercialHigh:plant?ItemClass.SubService.IndustrialGeneric:ItemClass.SubService.None),
+                ("level",home?ItemClass.Level.Level5:mall||plant||office?ItemClass.Level.Level3:ItemClass.Level.Level1),
+                ("service",home?ItemClass.Service.Residential:mall?ItemClass.Service.Commercial:plant?ItemClass.Service.Industrial:office?ItemClass.Service.Office:ItemClass.Service.Road),
+                ("subService",home?ItemClass.SubService.ResidentialHigh:mall?ItemClass.SubService.CommercialHigh:plant?ItemClass.SubService.IndustrialGeneric:office?ItemClass.SubService.OfficeGeneric:ItemClass.SubService.None),
                 ("vehicleType",prop||building?VehicleInfo.VehicleType.None:VehicleInfo.VehicleType.Car),
                 ("triangles",triangles),("lodTriangles",lod)];
         if (userData!=null) fields.Add(("userDataRef",userData));
         Add<CustomAssetMetaData>(p,key,UserAssetType.CustomAssetMetaData,w=>Fields<CustomAssetMetaData>(w,fields.ToArray()));
-        string description=home?HomeInfo:mall?MallInfo:plant?FactoryInfo:prop?PierInfo:userData==null?Info:"内含盘龙柱与 16 处分合流节点优化，需启用 Harmony 与 Node Controller Renewal。"+Info;
-        string shortDesc=home?HomeShortInfo:mall?MallShortInfo:plant?FactoryShortInfo:description;
+        string description=home?HomeInfo:mall?MallInfo:plant?FactoryInfo:office?OfficeInfo:prop?PierInfo:userData==null?Info:"内含盘龙柱与 16 处分合流节点优化，需启用 Harmony 与 Node Controller Renewal。"+Info;
+        string shortDesc=home?HomeShortInfo:mall?MallShortInfo:plant?FactoryShortInfo:office?OfficeShortInfo:description;
         var locale=new Locale();
         foreach (string id in prop?new[]{"PROPS_TITLE","PROPS_DESC"}:new[]{"BUILDING_TITLE","BUILDING_DESC","BUILDING_SHORT_DESC"})
             locale.AddLocalizedString(new Locale.Key{m_Identifier=id,m_Key=obj.name},
@@ -196,7 +198,7 @@ internal static partial class Pack
     static void Build(string key,bool pier)
     {
         // 临时包避免初始化 Unity 主线程的 PackageManager 事件。
-        string path=Path.GetFullPath(key is Residence or Commercial or Factory?$"dist/{key}/{key}.crp":$"dist/{key}.crp");
+        string path=Path.GetFullPath(key is Residence or Commercial or Factory or Office?$"dist/{key}/{key}.crp":$"dist/{key}.crp");
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         string temp=Path.GetTempFileName();
         try
@@ -211,6 +213,7 @@ internal static partial class Pack
             if (key==Residence) WriteResidence(p);
             else if (key==Commercial) WriteCommercial(p);
             else if (key==Factory) WriteFactory(p);
+            else if (key==Office) WriteOffice(p);
             else Write(p,pier);
             var save=typeof(Package).GetMethod("Save",BindingFlags.NonPublic|BindingFlags.Instance,null,
                 new[]{typeof(string),typeof(Stream),typeof(bool)},null);
@@ -251,6 +254,7 @@ internal static partial class Pack
         if (target==Residence) { Build(Residence,false); return; }
         if (target==Commercial) { Build(Commercial,false); return; }
         if (target==Factory) { Build(Factory,false); return; }
+        if (target==Office) { Build(Office,false); return; }
         if (target!=null) throw new ArgumentException(target);
         Build("PM109Roads",false);
         Build("PM109",true);
