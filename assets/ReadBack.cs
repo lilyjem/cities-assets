@@ -23,7 +23,8 @@ internal static class ReadBack
         if (type==typeof(ItemClass))
         {
             string expected=package.packageName==Pack.Residence?"High Residential - Level5"
-                :package.packageName==Pack.Commercial?"High Commercial - Level3":"Small Road";
+                :package.packageName==Pack.Commercial?"High Commercial - Level3"
+                :package.packageName==Pack.Factory?"Industrial - Level3":"Small Road";
             if (reader.ReadString()!=expected) throw new InvalidDataException("分类引用异常");
             return Stub<ItemClass>();
         }
@@ -58,6 +59,11 @@ internal static class ReadBack
             foreach (var name in Pack.CommercialPropNames) Register<PropInfo>(name);
             foreach (var name in Pack.CommercialTreeNames) Register<TreeInfo>(name);
         }
+        else if (package.packageName==Pack.Factory)
+        {
+            foreach (var name in Pack.FactoryPropNames) Register<PropInfo>(name);
+            foreach (var name in Pack.FactoryTreeNames) Register<TreeInfo>(name);
+        }
         PackageDeserializer.SetCustomDeserializer(Resolve);
         try
         {
@@ -80,14 +86,14 @@ internal static class ReadBack
                     method.Invoke(null,new object[]{package,component,r});
                     if (component is BuildingInfo b)
                     {
-                        if (package.packageName is Pack.Residence or Pack.Commercial)
+                        if (package.packageName is Pack.Residence or Pack.Commercial or Pack.Factory)
                         {
-                            bool home=package.packageName==Pack.Residence;
+                            bool home=package.packageName==Pack.Residence, mall=package.packageName==Pack.Commercial;
                             if (b.m_cellWidth!=16 || b.m_cellLength!=16 || b.m_lodObject is null ||
                                 b.m_placementMode!=BuildingInfo.PlacementMode.Roadside ||
                                 meta.width!=16 || meta.length!=16 ||
-                                meta.service!=(home?ItemClass.Service.Residential:ItemClass.Service.Commercial) ||
-                                meta.subService!=(home?ItemClass.SubService.ResidentialHigh:ItemClass.SubService.CommercialHigh) ||
+                                meta.service!=(home?ItemClass.Service.Residential:mall?ItemClass.Service.Commercial:ItemClass.Service.Industrial) ||
+                                meta.subService!=(home?ItemClass.SubService.ResidentialHigh:mall?ItemClass.SubService.CommercialHigh:ItemClass.SubService.IndustrialGeneric) ||
                                 meta.level!=(home?ItemClass.Level.Level5:ItemClass.Level.Level3) ||
                                 b.m_props.Length is 0 or > 64 || b.m_props.Any(x=>(x.m_prop is not null)==(x.m_tree is not null)))
                                 throw new InvalidDataException("建筑尺寸、分类、放置方式、装饰物或远景引用异常");
