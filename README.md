@@ -41,4 +41,6 @@ python3 layout.py
 python3 -m unittest discover -s tests -v
 ```
 
-道路数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 1.0 提供。
+## 许可
+
+本仓库代码、文档与原创模型采用 [MIT License](LICENSE)。道路数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 1.0 提供，其中 `data/survey.json` 及由其生成的路网数据沿用 ODbL 1.0。
